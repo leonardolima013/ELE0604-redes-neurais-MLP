@@ -1,0 +1,35 @@
+{
+  "experimento": "linha",
+  "classes": [
+    "DEFENDER",
+    "MIDFIELDER",
+    "FORWARD"
+  ],
+  "arquitetura": "16",
+  "regularizacao": "L2=1e-3+drop0.2",
+  "parametros": 484,
+  "class_weight": "sem class_weight",
+  "epocas_treinadas": 79,
+  "melhor_epoca": 39,
+  "validacao": {
+    "acuracia": 0.686046511627907,
+    "f1_macro": 0.6892440926046363,
+    "f1_DEF": 0.7377049180327869,
+    "f1_MID": 0.6323529411764706,
+    "f1_FOR": 0.6976744186046512,
+    "epocas": 0.79
+  },
+  "teste": {
+    "acuracia": 0.6705202312138728,
+    "f1_macro": 0.668877306016047,
+    "f1_DEF": 0.7256637168141593,
+    "f1_MID": 0.6530612244897959,
+    "f1_FOR": 0.627906976744186
+  },
+  "baseline_majoritaria_teste": 0.4161849710982659,
+  "n": {
+    "treino": 802,
+    "validacao": 172,
+    "teste": 173
+  }
+}

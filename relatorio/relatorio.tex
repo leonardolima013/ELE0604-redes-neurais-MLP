@@ -1,0 +1,1005 @@
+% =====================================================================
+%  ELE0604 - Redes Neurais Artificiais - UFRN
+%  Relatorio final: EDA + treinamento da rede
+%  Compilar com:  xelatex relatorio.tex  (duas vezes, pelo sumario)
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{polyglossia}
+% Esta instalacao do TeX Live nao traz os padroes de hifenizacao do portugues.
+% Usamos os do ingles, que sao proximos o bastante para texto em portugues e
+% evitam linhas transbordando a margem. Os rotulos (Figura, Tabela, Sumario)
+% continuam vindo do portugues.
+\setdefaultlanguage{portuges}
+\usepackage{fontspec}
+\setmainfont{DejaVu Serif}[Scale=0.92]
+\setsansfont{DejaVu Sans}[Scale=0.92]
+\setmonofont{DejaVu Sans Mono}[Scale=0.80]
+
+\usepackage[a4paper,margin=2.4cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{tocloft}
+\setlength{\cftsecnumwidth}{2.2em}   % cabe o "10" sem colar no titulo
+\setlength{\cftsubsecnumwidth}{3.0em}
+\renewcommand{\contentsname}{Sumário}   % convencao ABNT
+
+\definecolor{linkurl}{HTML}{184F95}
+\usepackage[colorlinks=true,urlcolor=linkurl,linkcolor=black,
+            citecolor=black,pdfusetitle]{hyperref}
+
+\captionsetup{font=small,labelfont=bf,width=0.92\textwidth}
+\setlist{itemsep=2pt,parsep=0pt,topsep=4pt}
+\usepackage{url}
+\def\UrlBreaks{\do\_\do\.\do\-\do\/\do\,}
+\DeclareUrlCommand\col{\urlstyle{tt}}
+\newcommand{\pp}{\,p.p.}
+\emergencystretch=2em
+\hbadness=3000
+
+\title{Classificação da posição tática de jogadores com rede neural densa}
+\author{Leonardo Barbosa \and Mateus Salviano}
+\date{Novembro de 2026}
+
+\begin{document}
+% Padroes de hifenizacao do ingles, por falta dos do portugues nesta instalacao.
+\language=\l@english
+
+% ------------------------------------------------------------------ capa
+\begin{titlepage}
+\centering
+\vspace*{1.2cm}
+
+{\large UNIVERSIDADE FEDERAL DO RIO GRANDE DO NORTE\par}
+\vspace{0.25cm}
+{\large CENTRO DE TECNOLOGIA\par}
+\vspace{0.25cm}
+{\large DEPARTAMENTO DE ENGENHARIA ELÉTRICA\par}
+
+\vspace{2.4cm}
+
+{\large ELE0604 — REDES NEURAIS ARTIFICIAIS\par}
+\vspace{0.4cm}
+{\large Trabalho Final\par}
+
+\vspace{1.9cm}
+
+\rule{\linewidth}{0.5pt}
+\vspace{0.7cm}
+
+{\LARGE\bfseries Classificação da posição tática\\[0.25cm]
+de jogadores de futebol\par}
+\vspace{0.5cm}
+{\Large com rede neural densa\par}
+
+\vspace{0.7cm}
+\rule{\linewidth}{0.5pt}
+
+\vspace{0.9cm}
+
+{\large Análise exploratória, preparação dos dados e treinamento\\[0.15cm]
+sobre o conjunto UEFA Nations League 2026/27\par}
+
+\vfill
+
+{\large\bfseries Leonardo Barbosa\par}
+\vspace{0.2cm}
+{\large\bfseries Mateus Salviano\par}
+
+\vspace{1.2cm}
+
+{\large Prof. Allan Martins\par}
+
+\vspace{1.2cm}
+
+{\large Natal, RN\par}
+\vspace{0.2cm}
+{\large Novembro de 2026\par}
+
+\vspace*{0.4cm}
+\end{titlepage}
+
+% --------------------------------------------------------------- resumo
+\section*{Resumo}
+\addcontentsline{toc}{section}{Resumo}
+
+Este trabalho treina uma rede neural densa para identificar a posição tática de um
+jogador de futebol a partir das suas estatísticas de desempenho em campo. O conjunto
+utilizado é o \textit{UEFA Nations League 2026/27}, extraído das APIs oficiais da UEFA.
+Das sete tabelas disponíveis, apenas uma possui volume compatível com o treinamento de
+uma rede, o que define desde o início a escala do problema: 1.468 jogadores e 44 colunas.
+
+A análise exploratória removeu 235 jogadores convocados que nunca entraram em campo,
+identificou que todas as contagens eram dominadas pelo tempo de permanência em campo e
+descartou 18 das 44 colunas por identificação, suporte insuficiente, redundância
+estrutural ou exposição. Restaram 1.233 amostras e 25 variáveis de entrada.
+
+A arquitetura foi escolhida por validação cruzada dentro do conjunto de treino, entre
+18 configurações. A rede final tem uma camada oculta de 16 unidades, regularização L2 e
+\textit{dropout}, totalizando 484 parâmetros treináveis. No conjunto de teste, avaliado
+uma única vez, ela alcançou 69,19\% de acurácia e 74,77\% de F1-macro, contra 38,38\% do
+baseline da classe majoritária.
+
+Dois resultados merecem destaque. A classe \textit{goleiro} é trivialmente separável, de
+modo que a acurácia global superestima a dificuldade real da tarefa; um experimento
+paralelo restrito a jogadores de linha mede o problema genuíno. E a rede não se mostrou
+superior a uma regressão logística multinomial de forma estatisticamente defensável, o
+que é discutido em detalhe na Seção~\ref{sec:significancia}.
+
+\vspace{0.4cm}
+\noindent\textbf{Código e dados:}
+\href{https://github.com/leonardolima013/ELE0604-redes-neurais-EDA}%
+{\nolinkurl{github.com/leonardolima013/ELE0604-redes-neurais-EDA}}
+
+\vspace{0.6cm}
+\tableofcontents
+\newpage
+
+% ==================================================== 1. introducao
+\section{Introdução}
+
+\subsection{Objetivo}
+
+A hipótese que orienta o trabalho é que a função tática de um jogador deixa uma
+assinatura estatística recuperável: o goleiro defende, o zagueiro corta, o meia
+distribui e o atacante finaliza. Se isso for verdade, um classificador deve conseguir
+recuperar a posição a partir das métricas de jogo, sem qualquer informação sobre quem é
+o jogador ou por qual seleção ele atua.
+
+Formalmente, busca-se aprender uma função $f: \mathbb{R}^{25} \rightarrow
+\{\textrm{GK}, \textrm{DEF}, \textrm{MID}, \textrm{FWD}\}$ a partir de exemplos
+rotulados, usando uma rede densa com saída \textit{softmax} treinada por
+retropropagação.
+
+\subsection{Organização}
+
+As Seções~\ref{sec:dados} e~\ref{sec:eda} descrevem o conjunto e sintetizam a análise
+exploratória. A Seção~\ref{sec:preparacao} detalha o tratamento aplicado aos dados.
+A Seção~\ref{sec:protocolo} define a tarefa e o protocolo experimental, com atenção
+particular ao controle de sobreajuste. A Seção~\ref{sec:arquitetura} apresenta a busca
+de arquitetura e justifica a rede escolhida, e a Seção~\ref{sec:treinamento} descreve o
+treinamento do modelo final. Os resultados estão na Seção~\ref{sec:resultados} e a
+interpretação do modelo na Seção~\ref{sec:diagnostico}.
+
+% ==================================================== 2. dados
+\section{Conjunto de dados}
+\label{sec:dados}
+
+\subsection{Origem e conteúdo}
+
+O conjunto \textit{UEFA Nations League 2026} foi publicado no Kaggle sob licença
+CC BY-SA 4.0 e construído por extração automatizada dos endpoints JSON oficiais da UEFA
+(\col{compstats.uefa.com} e \col{match.uefa.com}). Cobre a fase de liga da edição
+2026/27 até a quarta rodada: 54 seleções distribuídas em quatro divisões, 104 partidas
+disputadas e 1.468 jogadores. São sete arquivos CSV, 266 colunas no total e
+aproximadamente 2,3\,MB, codificados em \col{utf-8-sig}, o que preserva a acentuação dos
+nomes próprios.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Arquivos do conjunto.}
+\begin{tabular}{@{}lrrl@{}}
+\toprule
+\textbf{Arquivo} & \textbf{Linhas} & \textbf{Colunas} & \textbf{Conteúdo} \\
+\midrule
+\col{players_summary.csv} & 1.468 & 44 & Uma linha por jogador, 38 métricas \\
+\col{players_latest.csv}  & 11.752 & 47 & As mesmas métricas em formato longo \\
+\col{teams_summary.csv}   & 54 & 45 & Uma linha por seleção \\
+\col{teams_latest.csv}    & 432 & 48 & Formato longo das seleções \\
+\col{finished_matches.csv} & 104 & 34 & Partidas concluídas, placar e público \\
+\col{matches.csv}         & 156 & 34 & Calendário, incluindo 52 jogos futuros \\
+\col{group_standings.csv} & 54 & 14 & Classificação dos grupos \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+As métricas seguem os oito domínios oficiais da UEFA: tempo em campo, gols,
+finalizações, distribuição, ataque, defesa, goleiro e disciplina.
+
+\subsection{Escolha da tabela de trabalho}
+
+A escolha não é estética, é uma restrição estatística. Uma rede densa com uma camada
+oculta de 32 unidades sobre 30 entradas já possui cerca de mil parâmetros. Treiná-la com
+algumas dezenas de amostras produz memorização, não aprendizado.
+
+Entre as sete tabelas, somente \col{players_summary.csv} oferece volume suficiente.
+\col{teams_summary} e \col{group_standings} têm 54 linhas, \col{finished_matches} tem
+104. As duas tabelas \col{*_latest} parecem maiores, mas são a versão longa das tabelas
+\col{*_summary}: cada jogador aparece em exatamente oito linhas, uma por categoria
+estatística, e as únicas colunas exclusivas são metadados de coleta. Não há métrica
+nova, logo não há amostra nova.
+
+\subsection{Vazamento nas tabelas de partida}
+
+Ainda que o volume permitisse, as tabelas de partida trazem um segundo obstáculo. Em
+\col{finished_matches.csv}, as colunas \col{home_score}, \col{away_score},
+\col{total_goals}, \col{goal_difference}, \col{winner_team_name}, \col{home_points} e
+\col{away_points} são funções determinísticas do rótulo \col{result}. A verificação
+reconstruiu \col{result} a partir do placar em 104 de 104 linhas. Já
+\col{group_standings.csv} e \col{teams_summary.csv} são agregados calculados depois de
+todas as partidas, de modo que usá-los como entrada para prever partidas já disputadas
+configura vazamento temporal.
+
+% ==================================================== 3. EDA
+\section{Síntese da análise exploratória}
+\label{sec:eda}
+
+Esta seção resume os achados que condicionaram a modelagem. A análise completa está no
+notebook \col{eda_uefa_nations_league.ipynb}.
+
+\subsection{Qualidade dos dados}
+
+\textbf{235 jogadores sem nenhuma métrica.} Quase todas as colunas apresentam
+exatamente 235 valores nulos, nas mesmas linhas. São jogadores convocados que não
+entraram em campo. O recorte por posição é revelador: 54\% de todos os goleiros do
+torneio nunca jogaram (101 de 187), contra 7\% dos atacantes, consequência direta de
+cada seleção levar três goleiros e usar um.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{figuras/fig01_classes.png}
+\caption{Efeito do filtro sobre a distribuição das classes. A remoção dos jogadores sem
+minutos derruba a classe \textit{goleiro} de 12,7\% para 7,0\% das amostras.}
+\end{figure}
+
+\textbf{Preenchimento inconsistente.} Três colunas (\col{cross_accuracy},
+\col{yellow_cards} e \col{red_cards}) fogem do padrão de 235 nulos e registram zero onde
+deveria haver ausência, tornando indistinguíveis ``não cruzou'' e ``não jogou''.
+
+\textbf{Coluna derivada incorreta.} Recalculando a precisão de passe como a razão
+entre \col{passes_completed} e \col{passes_attempted}, apenas 59\% das linhas
+ficam dentro de $\pm$1\pp{} do valor registrado, e o percentil 95 do erro chega a
+13,6\pp. Há um grupo de jogadores com aproveitamento perfeito gravado como 50\%.
+
+\textbf{Redundâncias e erros pontuais.} Três grupos de colunas são somas exatas de
+outros: \col{goals} é a soma das quatro colunas por parte do corpo, \col{goals} é também
+a soma das colunas por região do campo, e \col{attempts} é a soma de três colunas de
+finalização. Testar essas identidades revelou cinco linhas que não fecham, que são erros
+da fonte. A coluna \col{punches} é constante zero entre todos os 1.233 jogadores que
+entraram em campo.
+
+\subsection{O confundidor de exposição}
+
+Este é o achado central da análise exploratória. Toda métrica de contagem depende de
+quanto tempo o jogador permaneceu em campo, que varia de 1 a 360 minutos. Antes de
+qualquer correção, \col{distance_covered} apresenta $r = 0{,}83$ com os minutos jogados e
+\col{passes_attempted}, $r = 0{,}81$. Sem tratar isso, a rede aprenderia a distinguir
+titular de reserva, não zagueiro de meia.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.84\textwidth]{figuras/fig04_exposicao.png}
+\caption{Correlação de cada métrica com os minutos jogados, antes e depois da
+normalização por 90 minutos. As correlações colapsam para a faixa de $\pm 0{,}1$.}
+\end{figure}
+
+A exceção é \col{distance_covered}, que passa de $+0{,}83$ para $-0{,}39$, invertendo o
+sinal. A causa é que quem joga poucos minutos entra na fase final da partida, em ritmo
+acima da média, o que infla a taxa quando o denominador é pequeno. O mesmo efeito
+reaparece como valores extremos, discutidos na Seção~\ref{sec:preparacao}.
+
+\subsection{Estrutura das classes}
+
+Medindo a razão $F$ da ANOVA de cada variável contra a posição, o padrão corresponde ao
+esperado de um jogo de futebol: defesas isolam o goleiro, cortes marcam o zagueiro,
+volume de passe marca o meia e finalização marca o atacante. Dois resultados são
+relevantes para a modelagem.
+
+A métrica \col{saves} tem $F = 1251$, é não nula em 82 dos 86 goleiros e em nenhum dos
+1.147 jogadores de linha. Uma única regra \col{saves > 0} classifica goleiros com 95,3\%
+de acerto. Na validação, essa regra acertou 13 de 13 goleiros sem nenhum falso positivo.
+Isso significa que a acurácia global de qualquer modelo será inflada por uma classe
+trivialmente separável, e motiva o experimento paralelo da Seção~\ref{sec:resultados}.
+
+Em contrapartida, desarmes por 90 minutos quase não separam posição ($F = 3{,}4$).
+Zagueiros e meias desarmam em taxa equivalente. O que distingue o zagueiro é o corte.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figuras/fig07_pca.png}
+\caption{Projeção nas duas primeiras componentes principais. Os goleiros formam um braço
+apartado; zagueiros, meias e atacantes se distribuem em um gradiente com fronteiras
+sobrepostas.}
+\end{figure}
+
+As duas primeiras componentes explicam apenas 23,7\% da variância, e são necessárias dez
+componentes para alcançar 66\%. A informação que distingue as posições está distribuída
+por muitas dimensões e as fronteiras entre as classes de linha não são alinhadas aos
+eixos. Esse é o argumento técnico a favor de testar uma camada oculta com ativação não
+linear.
+
+% ==================================================== 4. preparacao
+\section{Preparação dos dados}
+\label{sec:preparacao}
+
+\subsection{Construção das variáveis}
+
+Partindo de \col{players_summary.csv}, o tratamento segue nesta ordem:
+
+\begin{enumerate}
+\item \textbf{Filtragem.} Remoção dos 235 jogadores sem minutos registrados. Não é
+descarte de valores extremos, é remoção de linhas que não possuem variável de entrada
+alguma. O conjunto cai de 1.468 para 1.233 amostras.
+
+\item \textbf{Recálculo das razões.} As colunas \col{passes_accuracy} e
+\col{cross_accuracy} são recalculadas a partir de completados e tentados, o que corrige
+simultaneamente o erro da fonte e o preenchimento inconsistente.
+
+\item \textbf{Normalização por 90 minutos.} As 22 colunas de contagem são divididas por
+$\textrm{minutos}/90$, convertendo volume acumulado em taxa de atuação comparável entre
+titular e reserva. As três colunas que já são razão ou taxa
+(\col{passes_accuracy}, \col{cross_accuracy}, \col{top_speed}) entram como estão.
+\end{enumerate}
+
+\subsection{Seleção de variáveis}
+
+Foram descartadas 18 das 44 colunas, segundo quatro critérios explícitos.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Colunas removidas e respectivos critérios.}
+\begin{tabular}{@{}llp{6.4cm}@{}}
+\toprule
+\textbf{Critério} & \textbf{Qtd.} & \textbf{Colunas e motivo} \\
+\midrule
+Identificação & 5 & \col{player_id}, \col{player_name}, \col{team_id}: permitiriam
+memorizar o indivíduo. \col{team_name} e \col{country_code}: 54 níveis categóricos, e a
+seleção não define a função tática. \\
+\addlinespace
+Suporte $< 2\%$ & 5 & \col{punches} (constante zero), \col{goals_scored_other} e
+\col{saves_on_penalty} (5 observações cada), \col{penalty_scored} (14),
+\col{red_cards} (20). Menos de 25 dos 1.233 jogadores. \\
+\addlinespace
+Redundância & 6 & \col{goals} e \col{attempts} são somas exatas de outras colunas;
+\col{goals_scored_inside_penalty_area} e \col{goals_scored_outside_penalty_area} são uma
+segunda decomposição do mesmo total; \col{passes_completed} e \col{cross_completed}
+mantêm $r = 0{,}98$ e $r = 0{,}72$ com as colunas de volume. \\
+\addlinespace
+Exposição & 2 & \col{minutes_played_official} e \col{matches_appearance} tornam-se o
+denominador da normalização, não entrada. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Restaram \textbf{25 variáveis de entrada}, listadas no Apêndice~\ref{ap:features}.
+
+\subsection{Divisão e pré-processamento}
+
+A divisão é estratificada em 70\% treino, 15\% validação e 15\% teste. A estratificação é
+necessária porque a classe \textit{goleiro} tem apenas 86 amostras no total: uma divisão
+aleatória simples poderia deixar o conjunto de teste com pouquíssimos goleiros.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Distribuição das classes após o filtro e a divisão.}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Classe} & \textbf{Treino} & \textbf{Validação} & \textbf{Teste} & \textbf{Total} \\
+\midrule
+\textit{Meia}     & 332 & 71 & 71 & 474 \\
+\textit{Zagueiro} & 268 & 57 & 58 & 383 \\
+\textit{Atacante} & 203 & 44 & 43 & 290 \\
+\textit{Goleiro}  &  60 & 13 & 13 &  86 \\
+\midrule
+\textbf{Total}    & \textbf{863} & \textbf{185} & \textbf{185} & \textbf{1.233} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Sobre o conjunto assim dividido aplicam-se três transformações, nesta ordem:
+
+\begin{enumerate}
+\item \textbf{Imputação.} Restam 70 valores ausentes em \col{top_speed} e
+\col{distance_covered}, dados de rastreamento não publicados para algumas partidas
+(5,7\% das linhas). São preenchidos pela mediana. A imputação pela mediana \textit{da
+posição} usaria o rótulo $y$ para construir $x$ e configuraria vazamento.
+
+\item \textbf{Winsorização.} Cada variável é recortada nos percentis 1 e 99. Um jogador
+que entrou por um minuto e deu um carrinho registra 90 desarmes por 90 minutos, taxa
+aritmeticamente correta e sem sentido prático. Recortar limita o extremo sem descartar a
+linha.
+
+\item \textbf{Padronização.} Média zero e desvio unitário, necessária porque as funções
+de ativação saturam fora de uma faixa estreita.
+\end{enumerate}
+
+\noindent
+\textbf{Os três parâmetros são estimados exclusivamente no conjunto de treino} e depois
+aplicados à validação e ao teste. Calcular medianas, percentis ou médias sobre o conjunto
+completo faria o teste influenciar o pré-processamento, que é uma forma sutil de
+vazamento.
+
+% ==================================================== 5. protocolo
+\section{Tarefa e protocolo experimental}
+\label{sec:protocolo}
+
+\subsection{Definição da tarefa}
+
+Classificação multiclasse da posição tática a partir de 25 métricas normalizadas, com
+rede densa, saída \textit{softmax} e treinamento por retropropagação minimizando a
+entropia cruzada categórica. O baseline a superar é a frequência da classe majoritária:
+\textbf{38,38\%} no conjunto de teste.
+
+Foram conduzidos dois experimentos com o mesmo pipeline:
+
+\begin{itemize}
+\item \textbf{Experimento A:} as quatro classes, 1.233 amostras.
+\item \textbf{Experimento B:} apenas jogadores de linha, três classes, 1.147 amostras.
+Remove a classe trivialmente separável e mede a dificuldade real do problema.
+\end{itemize}
+
+\subsection{Baselines}
+
+Dois pontos de comparação foram definidos antes de qualquer treinamento:
+
+\begin{itemize}
+\item \textbf{Classe majoritária}, que estabelece o piso.
+\item \textbf{Regressão logística multinomial}, que é exatamente a mesma rede sem camada
+oculta. Se a rede com camada oculta não superar esse modelo, a não linearidade não se
+justifica, e isso é um resultado legítimo a reportar.
+\end{itemize}
+
+\subsection{Controle de sobreajuste}
+\label{sec:overfit-protocolo}
+
+Com 863 amostras de treino, sobreajuste é a ameaça dominante. Os mecanismos adotados e o
+que cada um protege:
+
+\begin{table}[H]
+\centering
+\small
+\caption{Mecanismos de controle de sobreajuste.}
+\begin{tabular}{@{}p{6.1cm}p{8.2cm}@{}}
+\toprule
+\textbf{Mecanismo} & \textbf{Contra o quê} \\
+\midrule
+Teste avaliado uma única vez & Contaminação por tentativa e erro \\
+Arquitetura escolhida por validação cruzada dentro do treino & Selecionar modelo olhando
+a validação \\
+Parada antecipada na perda de validação, com restauração dos melhores pesos & Treinar
+além do ponto ótimo \\
+Regularização L2 e \textit{dropout} & Pesos grandes decorando ruído \\
+Orçamento de parâmetros limitado & Rede grande demais para a amostra \\
+Curvas de treino contra validação em todo experimento & Diagnóstico visual \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Um detalhe do protocolo merece registro. Dentro de cada \textit{fold} da validação
+cruzada, 15\% da parte de treino é separada apenas para a parada antecipada, de modo que
+o \textit{fold} de avaliação nunca influencia quando o treinamento para. Sem esse
+cuidado, a estimativa da validação cruzada seria otimista.
+
+% ==================================================== 6. arquitetura
+\section{Escolha da arquitetura}
+\label{sec:arquitetura}
+
+\subsection{Orçamento de parâmetros}
+
+Com 25 entradas, 4 saídas e 863 amostras de treino (cerca de 690 por \textit{fold}), a
+razão entre amostras e parâmetros varia duas ordens de grandeza entre as arquiteturas
+candidatas.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Arquiteturas candidatas e capacidade.}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{Camadas ocultas} & \textbf{Parâmetros} & \textbf{Amostras por parâmetro} \\
+\midrule
+nenhuma   & 104 & 8,30 \\
+{[}8{]}      & 244 & 3,54 \\
+{[}16{]}     & 484 & 1,78 \\
+{[}32{]}     & 964 & 0,90 \\
+{[}16, 8{]}  & 588 & 1,47 \\
+{[}32, 16{]} & 1.428 & 0,60 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cada arquitetura foi cruzada com três níveis de regularização (nenhuma; L2 $= 10^{-3}$;
+L2 $= 10^{-3}$ com \textit{dropout} de 0,2), totalizando 18 configurações. Cada uma foi
+avaliada por validação cruzada estratificada de 5 \textit{folds}, repetida com duas
+sementes, somando dez estimativas por configuração e 180 treinamentos no total.
+
+O critério de seleção é o \textbf{F1-macro}, não a acurácia. Com a classe \textit{goleiro}
+representando 7\% das amostras, a acurácia premiaria um modelo que simplesmente ignorasse
+a classe minoritária.
+
+\subsection{Resultado da busca}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{figuras/fig12_arquiteturas.png}
+\caption{As 18 configurações testadas, ordenadas por F1-macro na validação cruzada. As
+barras de erro mostram o desvio entre os \textit{folds}.}
+\end{figure}
+
+O resultado mais importante desta etapa é negativo. A diferença entre a melhor
+configuração (75,74\%) e a pior (73,21\%) é de \textbf{2,53\pp}, enquanto o desvio típico
+entre \textit{folds} é de \textbf{3,27\pp}. \textbf{A diferença entre arquiteturas é
+menor que o ruído da própria medição.} Nenhuma configuração se destaca de forma
+estatisticamente sólida, e a rede sem camada oculta aparece em sétimo lugar, com 75,10\%,
+no meio do pelotão. A tabela completa está no Apêndice~\ref{ap:arquiteturas}.
+
+\subsection{Arquitetura escolhida e justificativa}
+
+A configuração escolhida foi \textbf{uma camada oculta de 16 unidades, com L2
+$= 10^{-3}$ e \textit{dropout} de 0,2}, que liderou o ranking com 75,74\% de F1-macro.
+A escolha se apoia em três argumentos, nesta ordem de importância:
+
+\begin{enumerate}
+\item \textbf{Capacidade adequada à amostra.} Com 484 parâmetros treináveis e 863
+amostras de treino, a razão de 1,78 amostra por parâmetro é a mais equilibrada entre as
+arquiteturas que incluem camada oculta. As redes de 964 e 1.428 parâmetros operam abaixo
+de uma amostra por parâmetro, o que as torna dependentes de regularização agressiva para
+não decorar o treino.
+
+\item \textbf{Regularização consistente com o diagnóstico.} Entre as três configurações
+com 16 unidades, a diferença entre nenhuma regularização (74,43\%) e L2 com
+\textit{dropout} (75,74\%) é de 1,31\pp{} a favor da versão regularizada, e o mesmo
+ordenamento se repete nas arquiteturas de 8 e 32 unidades. O ganho é pequeno, mas é
+sistemático.
+
+\item \textbf{Parcimônia diante do empate.} Como nenhuma configuração se separa do ruído,
+a escolha privilegia a menor arquitetura entre as que lideram. As duas seguintes no
+ranking (\mbox{[16, 8]} com 588 parâmetros e \mbox{[32, 16]} com 1.428) custam mais
+capacidade sem retorno mensurável.
+\end{enumerate}
+
+Vale registrar que esta é uma escolha entre alternativas empatadas, e não a identificação
+de uma arquitetura superior. A Seção~\ref{sec:significancia} retoma esse ponto.
+
+% ==================================================== 7. treinamento
+\section{Treinamento do modelo final}
+\label{sec:treinamento}
+
+\subsection{Configuração}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Hiperparâmetros do modelo final.}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Arquitetura & 25 $\rightarrow$ 16 (ReLU) $\rightarrow$ \textit{dropout} 0,2 $\rightarrow$ 4 (softmax) \\
+Parâmetros treináveis & 484 \\
+Regularização & L2 $= 10^{-3}$ nas duas camadas densas \\
+Função de custo & Entropia cruzada categórica \\
+Otimizador & Adam, taxa de aprendizado $10^{-3}$ \\
+Tamanho do lote & 32 \\
+Épocas & máximo 400, com parada antecipada \\
+Parada antecipada & perda de validação, paciência 40, melhores pesos restaurados \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+O treinamento do Experimento A parou na época 154, com os pesos restaurados da época 114.
+No Experimento B, parou na época 79 com restauração da época 39.
+
+\subsection{Pesos de classe}
+
+Como a classe \textit{goleiro} representa 7\% das amostras, foram treinadas duas versões
+do modelo, com e sem pesos de classe balanceados, e a escolha entre elas foi feita no
+conjunto de validação. O resultado desaconselhou os pesos: 74,03\% de F1-macro sem pesos
+contra 70,65\% com pesos no Experimento A. A explicação é que o desbalanceamento não
+prejudica a classe minoritária neste problema, justamente porque ela é a mais fácil de
+separar. Forçar o modelo a priorizá-la só degrada as outras três.
+
+\subsection{Curvas de aprendizado}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figuras/fig08_curvas_4classes.png}
+\caption{Curvas de aprendizado do modelo final no Experimento A. A linha tracejada marca
+a época de menor perda de validação, cujos pesos foram restaurados.}
+\end{figure}
+
+As curvas mostram o comportamento desejado: a perda de validação acompanha a de treino e
+estabiliza, sem a divergência característica de sobreajuste. A distância entre as duas
+curvas ao final é pequena, indicando que a capacidade do modelo está adequada ao volume
+de dados.
+
+% ==================================================== 8. resultados
+\section{Resultados}
+\label{sec:resultados}
+
+\subsection{Desempenho no conjunto de teste}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Desempenho no conjunto de teste, avaliado uma única vez.}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+& \textbf{Experimento A} & \textbf{Experimento B} \\
+& (4 classes) & (jogadores de linha) \\
+\midrule
+Amostras de teste & 185 & 173 \\
+Baseline da classe majoritária & 38,38\% & 41,62\% \\
+\midrule
+Acurácia & \textbf{69,19\%} & \textbf{67,05\%} \\
+F1-macro & \textbf{74,77\%} & \textbf{66,89\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A queda de 74,77\% para 66,89\% ao remover a classe \textit{goleiro} confirma
+quantitativamente o que a análise exploratória havia antecipado: boa parte do desempenho
+global vem de uma classe trivial.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Métricas por classe no teste, Experimento A.}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Classe} & \textbf{Precisão} & \textbf{Recall} & \textbf{F1} & \textbf{Suporte} \\
+\midrule
+\textit{Goleiro}  & 1,000 & 1,000 & 1,000 & 13 \\
+\textit{Zagueiro} & 0,738 & 0,776 & 0,756 & 58 \\
+\textit{Meia}     & 0,622 & 0,648 & 0,634 & 71 \\
+\textit{Atacante} & 0,649 & 0,558 & 0,600 & 43 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A classe \textit{goleiro} foi classificada perfeitamente, 13 de 13. Vale a ressalva de
+que, com apenas 13 amostras, cada erro moveria o recall em 7,7\pp, de modo que esse
+resultado não deve ser lido como precisão de três casas.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.56\textwidth]{figuras/fig09_confusao_4classes.png}
+\caption{Matriz de confusão no teste, normalizada por linha. Valores em porcentagem.}
+\end{figure}
+
+A matriz de confusão mostra onde o modelo erra. A confusão dominante é
+\textit{atacante} classificado como \textit{meia}, que atinge 37\% dos atacantes.
+Zagueiro e meia se confundem mutuamente em torno de 20\%, e nenhum jogador de linha foi
+classificado como goleiro.
+
+\subsection{Comparação com os baselines}
+
+Todos os modelos foram avaliados no mesmo conjunto de teste, ajustados apenas no treino.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Todos os modelos no mesmo conjunto de teste, F1-macro em \%.}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{\textbf{Experimento A}} & \multicolumn{2}{c}{\textbf{Experimento B}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+\textbf{Modelo} & Acurácia & F1-macro & Acurácia & F1-macro \\
+\midrule
+Classe majoritária & 38,38 & 13,87 & 41,62 & 19,59 \\
+Regressão logística & \textbf{70,27} & \textbf{75,89} & 64,74 & 64,79 \\
+Logística com pesos de classe & 69,19 & 75,02 & 64,74 & 64,85 \\
+Rede neural densa & 69,19 & 74,77 & \textbf{67,05} & \textbf{66,89} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+O resultado se inverte entre os dois experimentos. No problema de quatro classes a
+regressão logística supera a rede por 1,12\pp{} de F1-macro. No problema restrito a
+jogadores de linha, a rede supera a logística por 2,10\pp.
+
+A leitura sugerida por esse padrão é que, quando o goleiro está presente, a tarefa é
+dominada por uma separação essencialmente linear, e a camada oculta apenas acrescenta
+variância. Removendo o goleiro, as fronteiras entre as três posições de linha ficam
+emboladas o suficiente para que a não linearidade compense.
+
+\subsection{As diferenças são significativas?}
+\label{sec:significancia}
+
+A hipótese acima é atraente, mas precisa ser testada antes de virar conclusão. Aplicou-se
+o teste de McNemar, que compara dois classificadores nos mesmos exemplos, de forma
+pareada.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Teste de McNemar entre a rede e a regressão logística.}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+& \textbf{Só a rede} & \textbf{Só a logística} & \textbf{Ambas iguais} & \textbf{$p$} \\
+\midrule
+Experimento A ($n = 185$) & 8 & 10 & 167 & 0,815 \\
+Experimento B ($n = 173$) & 13 & 9 & 151 & 0,523 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Nos 185 jogadores do teste do Experimento A, os dois modelos concordam em 167. A
+diferença vem de 18 casos, divididos 8 contra 10. No Experimento B, 13 contra 9.
+Em ambos os casos o valor de $p$ está muito acima de 0,05.
+
+\textbf{Não é possível afirmar que a rede neural supera a regressão logística neste
+conjunto de dados}, nem no problema completo nem no problema restrito. A inversão de
+sinal entre os dois experimentos é sugestiva e vale ser investigada com mais dados, mas
+185 amostras de teste não oferecem resolução para confirmá-la. Afirmar superioridade a
+partir desses números seria ler ruído como sinal.
+
+Esse achado é consistente com dois resultados anteriores: a busca de arquitetura já havia
+mostrado que todas as configurações caem dentro da mesma faixa, e a análise de
+componentes principais já indicava que o gradiente entre as posições de linha é
+razoavelmente suave.
+
+% ==================================================== 9. diagnostico
+\section{Diagnóstico e interpretação}
+\label{sec:diagnostico}
+
+\subsection{Demonstração de sobreajuste}
+
+Para verificar que os controles descritos na Seção~\ref{sec:overfit-protocolo} são de
+fato necessários, treinou-se deliberadamente uma rede superdimensionada: duas camadas
+ocultas de 128 e 64 unidades, totalizando 11.844 parâmetros para 863 amostras, ou seja
+0,073 amostra por parâmetro, sem regularização e sem parada antecipada.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figuras/fig10_overfitting_4classes.png}
+\caption{Sobreajuste deliberado. A perda de treino cai a praticamente zero enquanto a de
+validação cresce monotonicamente a partir da época 7.}
+\end{figure}
+
+A rede atinge 100\% de acurácia no treino, com perda de 0,0001, enquanto a acurácia de
+validação estaciona em 61,6\% e a perda de validação sobe de 0,776 para 4,710. O mínimo da
+perda de validação ocorre na \textbf{época 7}: as 293 épocas seguintes apenas pioraram o
+modelo. É a ilustração direta do que a parada antecipada evita.
+
+\subsection{O que a rede usa}
+
+A importância de cada variável foi medida por permutação: embaralha-se uma coluna por vez
+no conjunto de teste e mede-se a queda no F1-macro, com 20 repetições por variável.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{figuras/fig11_importancia_4classes.png}
+\caption{Importância por permutação no Experimento A. Quanto maior a queda, mais o modelo
+depende da variável.}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Cinco variáveis mais importantes em cada experimento, queda em pontos
+percentuais de F1-macro.}
+\begin{tabular}{@{}lrlr@{}}
+\toprule
+\multicolumn{2}{c}{\textbf{Experimento A}} & \multicolumn{2}{c}{\textbf{Experimento B}} \\
+\cmidrule(lr){1-2}\cmidrule(lr){3-4}
+Variável & Queda & Variável & Queda \\
+\midrule
+\col{passes_attempted_p90}    & 7,55 & \col{passes_attempted_p90}    & 8,26 \\
+\col{saves_p90}               & 7,20 & \col{clearance_attempted_p90} & 6,78 \\
+\col{clearance_attempted_p90} & 4,58 & \col{top_speed}               & 4,73 \\
+\col{recovered_ball_p90}      & 3,61 & \col{cross_attempted_p90}     & 3,87 \\
+\col{top_speed}               & 2,98 & \col{recovered_ball_p90}      & 3,32 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+O ranking reproduz o da análise exploratória, agora medido sobre o modelo treinado em vez
+de variável a variável. Volume de passe e defesas dominam o Experimento A. Removendo o
+goleiro, \col{saves} desaparece e o modelo se apoia em cortes, velocidade máxima e
+cruzamentos, que são precisamente as métricas que separam zagueiro, meia e atacante.
+
+\subsection{Onde o modelo erra}
+
+O modelo erra em 57 dos 185 jogadores de teste. As confusões mais frequentes são
+\textit{atacante} classificado como \textit{meia} (16 casos), \textit{meia} como
+\textit{zagueiro} (13), \textit{zagueiro} como \textit{meia} (12) e \textit{meia} como
+\textit{atacante} (12).
+
+Inspecionar os erros mais confiantes é instrutivo. O modelo classificou Maximilian
+Mittelstädt, registrado como zagueiro, na posição de meia, com 97,7\% de confiança. Trata-se
+de um lateral que atua em posição bastante avançada, cujo perfil estatístico é de fato
+mais próximo do de um meia. Kristoffer Ajer aparece no sentido inverso. Boa parte dos
+erros concentra-se em jogadores cuja função real é intermediária entre duas categorias,
+o que sugere que parte do limite de desempenho está na própria discretização do rótulo,
+e não no modelo.
+
+\subsection{Calibração}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Acurácia por faixa de confiança do \textit{softmax}, Experimento A.}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{Faixa de confiança} & \textbf{Jogadores} & \textbf{Acurácia} \\
+\midrule
+abaixo de 50\% & 11 & 45,5\% \\
+50\% a 70\%    & 61 & 60,7\% \\
+70\% a 90\%    & 77 & 70,1\% \\
+acima de 90\%  & 36 & 88,9\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A confiança do modelo é razoavelmente calibrada: a acurácia cresce monotonicamente com a
+confiança declarada. Na prática, isso significa que a saída \textit{softmax} pode ser
+usada para decidir quando confiar na classificação automática e quando encaminhar o caso
+para revisão.
+
+% ==================================================== 10. conclusao
+\section{Conclusão}
+
+O trabalho construiu, a partir de um conjunto público de estatísticas da UEFA, um
+classificador de posição tática baseado em rede neural densa. O modelo final alcançou
+69,19\% de acurácia e 74,77\% de F1-macro no conjunto de teste, contra 38,38\% do baseline
+da classe majoritária, confirmando que a função tática de um jogador é de fato
+recuperável do seu perfil estatístico.
+
+Os pontos que consideramos mais relevantes:
+
+\begin{itemize}
+\item \textbf{O trabalho de preparação determinou o resultado mais do que a arquitetura.}
+A normalização por 90 minutos, que removeu o confundidor de tempo em campo, teve impacto
+maior sobre o desempenho do que qualquer escolha de topologia.
+
+\item \textbf{A classe \textit{goleiro} é trivialmente separável}, e reportar apenas a
+acurácia global superestimaria a dificuldade vencida. O experimento restrito a jogadores
+de linha, com F1-macro de 66,89\%, mede o problema real.
+
+\item \textbf{A camada oculta não se mostrou necessária de forma demonstrável.} O teste de
+McNemar não rejeitou a hipótese de equivalência entre a rede e a regressão logística em
+nenhum dos dois experimentos.
+
+\item \textbf{Parte do erro parece estar no rótulo, não no modelo.} Os erros mais
+confiantes concentram-se em jogadores de função híbrida, cuja classificação em uma única
+categoria é discutível.
+\end{itemize}
+
+\subsection*{Limitações}
+
+O conjunto de teste tem 185 amostras no Experimento A e 173 no B, o que limita
+severamente a resolução das comparações. A classe \textit{goleiro} tem apenas 13 amostras
+de teste. O conjunto cobre uma única edição de um único torneio, até a quarta rodada, de
+modo que a generalização para outras competições não foi avaliada. Por fim, o rótulo de
+posição vem da classificação oficial da UEFA, que atribui uma única categoria a cada
+jogador e não captura funções híbridas.
+
+\subsection*{Trabalhos futuros}
+
+Ampliar a base com outras edições e competições, o que permitiria tanto treinar modelos
+de maior capacidade quanto obter conjuntos de teste com resolução suficiente para
+comparações. Tratar o problema como classificação multirrótulo ou por regressão sobre um
+eixo defesa-ataque contínuo, o que acomodaria os jogadores de função híbrida. E avaliar
+um piso mínimo de minutos jogados, medindo o efeito das taxas infladas por amostra curta.
+
+% ==================================================== referencias
+\section*{Referências}
+\addcontentsline{toc}{section}{Referências}
+
+\begin{itemize}[leftmargin=1.2em]
+\item SUBHASH B. \textit{UEFA Nations League 2026} [conjunto de dados]. Kaggle, 2026.
+Licença CC BY-SA 4.0.\\
+\href{https://www.kaggle.com/datasets/subhashb21022/uefa-nations-league-2026}%
+{\nolinkurl{kaggle.com/datasets/subhashb21022/uefa-nations-league-2026}}
+
+\item UEFA. \textit{Competition statistics endpoints}: \col{compstats.uefa.com} e
+\col{match.uefa.com}. Fonte primária do conjunto.
+
+\item ABADI, M. \textit{et al.} \textit{TensorFlow: Large-Scale Machine Learning on
+Heterogeneous Systems}, 2015. Versão utilizada: TensorFlow 2.22 com Keras 3.15.
+
+\item PEDREGOSA, F. \textit{et al.} Scikit-learn: Machine Learning in Python.
+\textit{Journal of Machine Learning Research}, v. 12, p. 2825--2830, 2011.
+
+\item MCNEMAR, Q. Note on the sampling error of the difference between correlated
+proportions or percentages. \textit{Psychometrika}, v. 12, n. 2, p. 153--157, 1947.
+\end{itemize}
+
+% ==================================================== apendices
+\appendix
+\newpage
+
+\section{As 25 variáveis de entrada}
+\label{ap:features}
+
+Vinte e duas são contagens normalizadas por 90 minutos, identificadas pelo sufixo
+\col{_p90}. As três restantes já são razões ou taxas.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Domínio} & \textbf{Variáveis} & \\
+\midrule
+Tempo & \col{distance_covered_p90} & \col{top_speed} \\
+\addlinespace
+Gols & \col{goals_scored_with_right_p90} & \col{goals_scored_with_left_p90} \\
+     & \col{goals_scored_head_p90} & \\
+\addlinespace
+Finalização & \col{attempts_on_target_p90} & \col{attempts_off_target_p90} \\
+            & \col{attempts_blocked_p90} & \\
+\addlinespace
+Distribuição & \col{passes_attempted_p90} & \col{passes_accuracy} \\
+             & \col{cross_attempted_p90} & \col{cross_accuracy} \\
+             & \col{free_kick_p90} & \\
+\addlinespace
+Ataque & \col{assists_p90} & \col{corners_p90} \\
+       & \col{offsides_p90} & \\
+\addlinespace
+Defesa & \col{recovered_ball_p90} & \col{tackles_p90} \\
+       & \col{clearance_attempted_p90} & \\
+\addlinespace
+Goleiro & \col{saves_p90} & \col{goals_conceded_p90} \\
+        & \col{clean_sheet_p90} & \\
+\addlinespace
+Disciplina & \col{fouls_committed_p90} & \col{fouls_suffered_p90} \\
+           & \col{yellow_cards_p90} & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Todas as configurações testadas}
+\label{ap:arquiteturas}
+
+Validação cruzada estratificada de 5 \textit{folds}, repetida com duas sementes,
+realizada exclusivamente sobre o conjunto de treino. Ordenado por F1-macro.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+\textbf{Ocultas} & \textbf{Regularização} & \textbf{Par.} & \textbf{Am./par.} &
+\textbf{F1-macro} & \textbf{Desvio} & \textbf{Acurácia} \\
+\midrule
+{[}16{]}     & L2 + \textit{dropout} & 484 & 1,78 & \textbf{75,74} & 3,25 & 70,28 \\
+{[}16, 8{]}  & nenhuma               & 588 & 1,47 & 75,71 & 3,05 & 70,16 \\
+{[}32, 16{]} & L2 + \textit{dropout} & 1.428 & 0,60 & 75,60 & 4,21 & 69,93 \\
+{[}16, 8{]}  & L2                    & 588 & 1,47 & 75,57 & 3,32 & 69,99 \\
+{[}32, 16{]} & L2                    & 1.428 & 0,60 & 75,28 & 2,98 & 70,05 \\
+{[}32, 16{]} & nenhuma               & 1.428 & 0,60 & 75,13 & 3,07 & 69,87 \\
+nenhuma      & nenhuma               & 104 & 8,30 & 75,10 & 2,48 & 69,58 \\
+{[}32{]}     & L2 + \textit{dropout} & 964 & 0,90 & 75,10 & 2,35 & 69,76 \\
+nenhuma      & L2                    & 104 & 8,30 & 75,07 & 2,28 & 69,64 \\
+nenhuma      & L2 + \textit{dropout} & 104 & 8,30 & 75,07 & 2,28 & 69,64 \\
+{[}8{]}      & L2 + \textit{dropout} & 244 & 3,54 & 74,96 & 3,22 & 69,52 \\
+{[}16{]}     & L2                    & 484 & 1,78 & 74,74 & 3,05 & 69,41 \\
+{[}32{]}     & L2                    & 964 & 0,90 & 74,72 & 3,29 & 69,06 \\
+{[}8{]}      & nenhuma               & 244 & 3,54 & 74,50 & 3,21 & 68,89 \\
+{[}32{]}     & nenhuma               & 964 & 0,90 & 74,48 & 3,44 & 68,77 \\
+{[}16{]}     & nenhuma               & 484 & 1,78 & 74,43 & 2,93 & 69,12 \\
+{[}8{]}      & L2                    & 244 & 3,54 & 74,31 & 3,15 & 68,65 \\
+{[}16, 8{]}  & L2 + \textit{dropout} & 588 & 1,47 & 73,21 & 7,30 & 69,47 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Reprodução}
+
+O repositório contém os dados, os notebooks e os módulos do treinamento. A sequência
+completa é:
+
+{\footnotesize\begin{verbatim}
+python3 preparacao.py               # divide e pre-processa
+python3 etapa02_baselines.py        # baselines
+python3 etapa03_arquitetura.py 2    # busca de arquitetura (~26 min)
+python3 etapa04_final.py            # modelo final
+python3 etapa05_diagnostico.py      # overfitting, importancia, erros
+python3 etapa06_consolidar.py       # tabelas e figuras
+python3 etapa07_comparacao_teste.py # comparacao no teste + McNemar
+\end{verbatim}}
+
+Os experimentos com jogadores de linha usam os mesmos scripts com o argumento
+\col{linha}. Todas as sementes estão fixadas em 42.
+
+\end{document}

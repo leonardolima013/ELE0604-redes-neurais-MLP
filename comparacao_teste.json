@@ -1,0 +1,82 @@
+[
+  {
+    "experimento": "A: 4 classes",
+    "modelo": "classe majoritaria",
+    "acuracia": 38.38,
+    "f1_macro": 13.87,
+    "f1_GOA": 0.0,
+    "f1_DEF": 0.0,
+    "f1_MID": 55.47,
+    "f1_FOR": 0.0
+  },
+  {
+    "experimento": "A: 4 classes",
+    "modelo": "regressao logistica",
+    "acuracia": 70.27,
+    "f1_macro": 75.89,
+    "f1_GOA": 100.0,
+    "f1_DEF": 76.27,
+    "f1_MID": 63.89,
+    "f1_FOR": 63.41
+  },
+  {
+    "experimento": "A: 4 classes",
+    "modelo": "logistica + class_weight",
+    "acuracia": 69.19,
+    "f1_macro": 75.02,
+    "f1_GOA": 100.0,
+    "f1_DEF": 77.05,
+    "f1_MID": 59.02,
+    "f1_FOR": 64.0
+  },
+  {
+    "experimento": "A: 4 classes",
+    "modelo": "MLP (rede final)",
+    "acuracia": 69.19,
+    "f1_macro": 74.77,
+    "f1_GOA": 100.0,
+    "f1_DEF": 75.63,
+    "f1_MID": 63.45,
+    "f1_FOR": 60.0
+  },
+  {
+    "experimento": "B: jogadores de linha",
+    "modelo": "classe majoritaria",
+    "acuracia": 41.62,
+    "f1_macro": 19.59,
+    "f1_GOA": NaN,
+    "f1_DEF": 0.0,
+    "f1_MID": 58.78,
+    "f1_FOR": 0.0
+  },
+  {
+    "experimento": "B: jogadores de linha",
+    "modelo": "regressao logistica",
+    "acuracia": 64.74,
+    "f1_macro": 64.79,
+    "f1_GOA": NaN,
+    "f1_DEF": 70.59,
+    "f1_MID": 60.87,
+    "f1_FOR": 62.92
+  },
+  {
+    "experimento": "B: jogadores de linha",
+    "modelo": "logistica + class_weight",
+    "acuracia": 64.74,
+    "f1_macro": 64.85,
+    "f1_GOA": NaN,
+    "f1_DEF": 70.49,
+    "f1_MID": 57.38,
+    "f1_FOR": 66.67
+  },
+  {
+    "experimento": "B: jogadores de linha",
+    "modelo": "MLP (rede final)",
+    "acuracia": 67.05,
+    "f1_macro": 66.89,
+    "f1_GOA": NaN,
+    "f1_DEF": 72.57,
+    "f1_MID": 65.31,
+    "f1_FOR": 62.79
+  }
+]

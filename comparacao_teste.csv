@@ -1,0 +1,9 @@
+experimento,modelo,acuracia,f1_macro,f1_GOA,f1_DEF,f1_MID,f1_FOR
+A: 4 classes,classe majoritaria,38.38,13.87,0.0,0.0,55.47,0.0
+A: 4 classes,regressao logistica,70.27,75.89,100.0,76.27,63.89,63.41
+A: 4 classes,logistica + class_weight,69.19,75.02,100.0,77.05,59.02,64.0
+A: 4 classes,MLP (rede final),69.19,74.77,100.0,75.63,63.45,60.0
+B: jogadores de linha,classe majoritaria,41.62,19.59,,0.0,58.78,0.0
+B: jogadores de linha,regressao logistica,64.74,64.79,,70.59,60.87,62.92
+B: jogadores de linha,logistica + class_weight,64.74,64.85,,70.49,57.38,66.67
+B: jogadores de linha,MLP (rede final),67.05,66.89,,72.57,65.31,62.79

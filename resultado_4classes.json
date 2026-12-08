@@ -1,0 +1,38 @@
+{
+  "experimento": "4classes",
+  "classes": [
+    "GOALKEEPER",
+    "DEFENDER",
+    "MIDFIELDER",
+    "FORWARD"
+  ],
+  "arquitetura": "16",
+  "regularizacao": "L2=1e-3+drop0.2",
+  "parametros": 484,
+  "class_weight": "sem class_weight",
+  "epocas_treinadas": 154,
+  "melhor_epoca": 114,
+  "validacao": {
+    "acuracia": 0.6756756756756757,
+    "f1_macro": 0.7402624712466097,
+    "f1_GOA": 1.0,
+    "f1_DEF": 0.7017543859649122,
+    "f1_MID": 0.6164383561643836,
+    "f1_FOR": 0.6428571428571429,
+    "epocas": 1.54
+  },
+  "teste": {
+    "acuracia": 0.6918918918918919,
+    "f1_macro": 0.7476963199072733,
+    "f1_GOA": 1.0,
+    "f1_DEF": 0.7563025210084033,
+    "f1_MID": 0.6344827586206897,
+    "f1_FOR": 0.6
+  },
+  "baseline_majoritaria_teste": 0.3837837837837838,
+  "n": {
+    "treino": 863,
+    "validacao": 185,
+    "teste": 185
+  }
+}

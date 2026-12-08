@@ -1,0 +1,14 @@
+experimento,modelo,conjunto,acuracia,f1_macro
+A: 4 classes,classe majoritaria,validacao,38.37837837837838,13.8671875
+A: 4 classes,regra 'saves > 0',validacao,45.40540540540541,39.609053497942384
+A: 4 classes,logistica,validacao,68.10810810810811,73.29693935565118
+A: 4 classes,logistica + class_weight,validacao,69.72972972972973,74.16300366300366
+A: 4 classes,MLP (final),validacao,67.56756756756756,74.02624712466097
+A: 4 classes,MLP (final),TESTE,69.1891891891892,74.76963199072732
+A: 4 classes,classe majoritaria,TESTE,38.37837837837838,
+B: jogadores de linha,classe majoritaria,validacao,41.27906976744186,19.478737997256516
+B: jogadores de linha,logistica,validacao,68.02325581395348,67.51148235406106
+B: jogadores de linha,logistica + class_weight,validacao,70.93023255813954,71.03397073736056
+B: jogadores de linha,MLP (final),validacao,68.6046511627907,68.92440926046362
+B: jogadores de linha,MLP (final),TESTE,67.05202312138728,66.8877306016047
+B: jogadores de linha,classe majoritaria,TESTE,41.61849710982659,
